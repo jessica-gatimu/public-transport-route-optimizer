@@ -37,17 +37,19 @@
 </main>
 <script src="app.js"></script>
 <script>
-if(layout('commuter','search')){
-  const s=session();$('#hello').textContent='Hello, '+s.name;
-  $('#stages').innerHTML=get('stages',[]).map(x=>`<option value="${esc(x.name)}">`).join('');
-  const mine=get('searches',[]).filter(x=>x.user_id===s.id).sort((a,b)=>b.at-a.at).slice(0,4);
-  $('#recent').innerHTML=mine.map(x=>`<a class="recent" href="results.html?o=${encodeURIComponent(x.origin)}&d=${encodeURIComponent(x.destination)}&p=${x.pref}&save=1">${esc(x.origin)} → ${esc(x.destination)}<br><small>${PREF[x.pref]} · ${fmt(x.at)}</small></a>`).join('')||'<p class="mut">No searches yet.</p>';
-  $('#f').addEventListener('submit',e=>{
-    const o=stageByName($('#o').value),d=stageByName($('#d').value);
-    if(!o||!d){e.preventDefault();$('#msg').textContent='Please choose a starting point and destination from the stage list.';return}
-    if(o.id===d.id){e.preventDefault();$('#msg').textContent='Starting point and destination must be different.'}
-  });
-}
+let stages=[];
+run(async()=>{
+  const s=await layout('commuter','search');if(!s)return;
+  $('#hello').textContent='Hello, '+s.name;
+  const [st,mine]=await Promise.all([api('/stages'),api('/searches')]);stages=st;
+  $('#stages').innerHTML=stages.map(x=>`<option value="${esc(x.name)}">`).join('');
+  $('#recent').innerHTML=mine.slice(0,4).map(x=>`<a class="recent" href="results.html?o=${encodeURIComponent(x.origin)}&d=${encodeURIComponent(x.destination)}&p=${x.pref}&save=1">${esc(x.origin)} → ${esc(x.destination)}<br><small>${PREF[x.pref]} · ${fmt(x.at)}</small></a>`).join('')||'<p class="mut">No searches yet.</p>';
+})();
+$('#f').addEventListener('submit',e=>{
+  const o=stageByName(stages,$('#o').value),d=stageByName(stages,$('#d').value);
+  if(!o||!d){e.preventDefault();$('#msg').textContent='Please choose a starting point and destination from the stage list.';return}
+  if(o.id===d.id){e.preventDefault();$('#msg').textContent='Starting point and destination must be different.'}
+});
 </script>
 </body>
 </html>

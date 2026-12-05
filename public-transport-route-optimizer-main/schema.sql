@@ -16,7 +16,8 @@ CREATE TABLE IF NOT EXISTS routes (
   route_number    VARCHAR(20)  NOT NULL,
   route_name      VARCHAR(150) NOT NULL,
   operator        VARCHAR(100) NOT NULL,
-  travel_time_min INT NOT NULL
+  travel_time_min INT NOT NULL,
+  active          TINYINT(1) NOT NULL DEFAULT 1
 );
 
 CREATE TABLE IF NOT EXISTS stages (

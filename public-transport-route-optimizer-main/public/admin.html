@@ -38,12 +38,11 @@
 </div>
 <script src="app.js"></script>
 <script>
-if(layout('admin','dash')){
-  const se=get('searches',[]),fb=get('feedback',[]),today=new Date().toDateString();
-  const avg=fb.length?(fb.reduce((a,x)=>a+x.rating,0)/fb.length).toFixed(1):'--';
-  const S=[['Total routes',get('routes',[]).length],['Total stages',get('stages',[]).length],['Commuters',get('users',[]).filter(u=>u.role==='commuter').length],['Total searches',se.length],['Searches today',se.filter(x=>new Date(x.at).toDateString()===today).length],['Average rating',avg]];
+run(async()=>{
+  if(!await layout('admin','dash'))return;
+  const s=await api('/admin/stats');
+  const S=[['Total routes',s.routes],['Total stages',s.stages],['Commuters',s.commuters],['Total searches',s.searches],['Searches today',s.today],['Average rating',s.avg_rating==null?'--':s.avg_rating.toFixed(1)]];
   $('#stats').innerHTML=S.map(x=>`<div class="card stat"><span class="mut">${x[0]}</span><b>${x[1]}</b></div>`).join('');
-  const c={};se.forEach(x=>c[x.destination]=(c[x.destination]||0)+1);
-  $('#top').innerHTML=Object.entries(c).sort((a,b)=>b[1]-a[1]).slice(0,5).map(x=>`<p style="margin:.3rem 0">${esc(x[0])} <span class="pill">${x[1]}</span></p>`).join('')||'<p class="mut">No searches yet.</p>';
-}
+  $('#top').innerHTML=s.top.map(x=>`<p style="margin:.3rem 0">${esc(x.destination)} <span class="pill">${x.n}</span></p>`).join('')||'<p class="mut">No searches yet.</p>';
+})();
 </script></body></html>

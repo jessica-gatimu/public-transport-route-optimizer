@@ -34,18 +34,17 @@
 </div>
 <script src="app.js"></script>
 <script>
-if(layout('admin','fares')){
-  const f=get('fares',[]);
-  $('#rows').innerHTML=get('routes',[]).map(r=>{const x=f.find(y=>y.route_id===r.id)||{peak:0,off:0};return `<tr data-r="${r.id}"><td>${esc(r.number)} – ${esc(r.name)}</td><td>${esc(r.operator)}</td><td><input type="number" min="0" step="0.01" value="${x.peak}" data-k="peak"></td><td><input type="number" min="0" step="0.01" value="${x.off}" data-k="off"></td></tr>`}).join('');
-  $('#save').onclick=()=>{
-    let all=get('fares',[]);
-    document.querySelectorAll('#rows tr').forEach(tr=>{
-      const rid=+tr.dataset.r,peak=+tr.querySelector('[data-k=peak]').value,off=+tr.querySelector('[data-k=off]').value;
-      all=all.some(x=>x.route_id===rid)?all.map(x=>x.route_id===rid?{...x,peak,off}:x):[...all,{id:nid(all),route_id:rid,peak,off}];
-    });
-    set('fares',all);$('#msg').textContent='Fares saved.';
-  };
-}
+run(async()=>{
+  if(!await layout('admin','fares'))return;
+  const routes=await api('/routes');
+  $('#rows').innerHTML=routes.map(r=>`<tr data-r="${r.id}"><td>${esc(r.number)} – ${esc(r.name)}</td><td>${esc(r.operator)}</td><td><input type="number" min="0" step="0.01" value="${r.peak??0}" data-k="peak"></td><td><input type="number" min="0" step="0.01" value="${r.off??0}" data-k="off"></td></tr>`).join('')||'<tr><td colspan="4" class="mut">No routes.</td></tr>';
+  $('#save').onclick=run(async()=>{
+    const m=$('#msg');
+    const fares=[...document.querySelectorAll('#rows tr[data-r]')].map(tr=>({route_id:+tr.dataset.r,peak:tr.querySelector('[data-k=peak]').value,off:tr.querySelector('[data-k=off]').value}));
+    try{await api('/fares',{method:'PUT',body:fares});m.className='msg ok';m.textContent='Fares saved.'}
+    catch(err){m.className='msg err';m.textContent=err.message}
+  });
+})();
 </script>
 </body>
 </html>

@@ -37,27 +37,28 @@
 </main>
 <script src="app.js"></script>
 <script>
-layout('public',location.hash==='#register'?'register':'login');
-addEventListener('hashchange',()=>layout('public',location.hash==='#register'?'register':'login'));
-const s0=session();if(s0)location.href=s0.role==='admin'?'admin.html':'dashboard.html';
-$('#loginForm').addEventListener('submit',e=>{
+run(async()=>{
+  const me=await layout('public',location.hash==='#register'?'register':'login');
+  if(me){location.href=me.role==='admin'?'admin.html':'dashboard.html';return}
+  addEventListener('hashchange',run(()=>layout('public',location.hash==='#register'?'register':'login')));
+})();
+$('#loginForm').addEventListener('submit',run(async e=>{
   e.preventDefault();
-  const email=$('#loginEmail').value.trim().toLowerCase(),pw=$('#loginPassword').value;
-  const u=get('users',[]).find(x=>x.email.toLowerCase()===email&&x.pw===hash(pw));
-  if(!u){$('#loginMessage').className='msg err';$('#loginMessage').textContent='Invalid email or password.';return}
-  set('session',{id:u.id,name:u.full_name,role:u.role});
-  location.href=u.role==='admin'?'admin.html':'dashboard.html';
-});
-$('#register').addEventListener('submit',e=>{
+  const m=$('#loginMessage');m.className='msg';m.textContent='';
+  try{
+    const {user}=await api('/login',{method:'POST',body:{email:$('#loginEmail').value,password:$('#loginPassword').value},redirectOn401:false});
+    location.href=user.role==='admin'?'admin.html':'dashboard.html';
+  }catch(err){m.className='msg err';m.textContent=err.message}
+}));
+$('#register').addEventListener('submit',run(async e=>{
   e.preventDefault();
-  const m=$('#regMessage'),users=get('users',[]),email=$('#regEmail').value.trim().toLowerCase();
-  m.className='msg err';
+  const m=$('#regMessage');m.className='msg err';m.textContent='';
   if($('#regPw').value!==$('#regPw2').value){m.textContent='Passwords do not match.';return}
-  if(users.some(u=>u.email.toLowerCase()===email)){m.textContent='That email is already registered.';return}
-  const u={id:nid(users),full_name:$('#regName').value.trim(),email,phone:$('#regPhone').value.trim(),pw:hash($('#regPw').value),role:'commuter'};
-  set('users',[...users,u]);set('session',{id:u.id,name:u.full_name,role:'commuter'});
-  location.href='dashboard.html';
-});
+  try{
+    await api('/register',{method:'POST',body:{full_name:$('#regName').value,email:$('#regEmail').value,phone:$('#regPhone').value,password:$('#regPw').value}});
+    location.href='dashboard.html';
+  }catch(err){m.textContent=err.message}
+}));
 </script>
 </body>
 </html>

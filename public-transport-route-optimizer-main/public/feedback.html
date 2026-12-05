@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1">
+    <title>Feedback · Route Optimizer</title>
+    <link rel="stylesheet" href="style.css">
+  </head>
+  <body>
+<header class="top" id="nav"></header>
+<main class="wrap"><h1>Rate a route</h1>
+ <div class="grid main2">
+  <form class="card" id="f">
+    <label for="route">Route used</label>
+    <select id="route" required></select>
+   <label for="rating">Rating</label>
+   <select id="rating">
+    <option value="5">★★★★★ Excellent</option>
+    <option value="4">★★★★ Good</option>
+    <option value="3">★★★ Okay</option>
+    <option value="2">★★ Poor</option>
+    <option value="1">★ Very poor</option>
+  </select>
+   <label for="comment">Comment</label>
+   <textarea id="comment" rows="4" placeholder="How was your journey?">
+
+   </textarea>
+   <button class="btn full">Submit feedback</button>
+   <div class="msg" id="msg"></div>
+  </form>
+  <aside class="card"><h2>YOUR PREVIOUS FEEDBACK</h2>
+    <div id="mine"></div><a href="dashboard.html">← Back to search</a></aside>
+ </div>
+</main>
+<script src="app.js"></script>
+<script>
+run(async()=>{
+  if(!await layout('commuter','feedback'))return;
+  const pre=new URLSearchParams(location.search).get('route');
+  const routes=await api('/routes');
+  $('#route').innerHTML=routes.map(r=>`<option value="${r.id}" ${pre==r.id?'selected':''}>Route ${esc(r.number)} – ${esc(r.name)}</option>`).join('')||'<option value="">No routes available</option>';
+  if(!routes.length)$('#f button').disabled=true;
+  async function draw(){
+    const mine=await api('/feedback');
+    $('#mine').innerHTML=mine.map(x=>`<div class="recent">Route ${esc(x.route_number)} · ${'★'.repeat(x.rating)}<br><small>${esc(x.comment)||'No comment'} — ${fmt(x.at)}</small></div>`).join('')||'<p class="mut">Nothing yet.</p>';
+  }
+  $('#f').addEventListener('submit',run(async e=>{
+    e.preventDefault();const m=$('#msg');
+    try{
+      await api('/feedback',{method:'POST',body:{route_id:+$('#route').value,rating:+$('#rating').value,comment:$('#comment').value}});
+      $('#comment').value='';m.className='msg ok';m.textContent='Thank you! Your feedback was saved.';
+      await draw();
+    }catch(err){m.className='msg err';m.textContent=err.message}
+  }));
+  await draw();
+})();
+</script>
+</body>
+</html>

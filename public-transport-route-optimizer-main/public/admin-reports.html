@@ -68,21 +68,21 @@
 </div>
 <script src="app.js"></script>
 <script>
-if(layout('admin','reports')){
-  const iso=d=>d.toISOString().slice(0,10);
+run(async()=>{
+  if(!await layout('admin','reports'))return;
+  const iso=d=>d.toLocaleDateString('en-CA'); // YYYY-MM-DD in local time
   $('#to').value=iso(new Date());$('#from').value=iso(new Date(Date.now()-30*864e5));
   let S=[],R=[];
-  function draw(){
-    const a=new Date($('#from').value).getTime(),b=new Date($('#to').value).getTime()+864e5;
-    S=get('searches',[]).filter(x=>x.at>=a&&x.at<b).sort((x,y)=>y.at-x.at);
-    $('#s').innerHTML=S.map(x=>`<tr><td>${esc(userOf(x.user_id))}</td><td>${esc(x.origin)}</td><td>${esc(x.destination)}</td><td>${PREF[x.pref]}</td><td>${fmt(x.at)}</td></tr>`).join('')||'<tr><td colspan="5" class="mut">No searches in this period.</td></tr>';
-    const fb=get('feedback',[]);
-    R=get('routes',[]).map(r=>{const l=fb.filter(x=>x.route_id===r.id);return {r:'Route '+r.number+' – '+r.name,n:l.length,avg:l.length?(l.reduce((s,x)=>s+x.rating,0)/l.length).toFixed(1):'-'}});
-    $('#r').innerHTML=R.map(x=>`<tr><td>${esc(x.r)}</td><td>${x.n}</td><td>${x.avg}</td></tr>`).join('');
+  async function draw(){
+    const [s,r]=await Promise.all([api(`/admin/searches?from=${encodeURIComponent($('#from').value)}&to=${encodeURIComponent($('#to').value)}`),api('/admin/ratings')]);
+    S=s;
+    $('#s').innerHTML=S.map(x=>`<tr><td>${esc(x.user_name)}</td><td>${esc(x.origin)}</td><td>${esc(x.destination)}</td><td>${PREF[x.pref]}</td><td>${fmt(x.at)}</td></tr>`).join('')||'<tr><td colspan="5" class="mut">No searches in this period.</td></tr>';
+    R=r.map(x=>({r:'Route '+x.number+' – '+x.name,n:x.n,avg:x.avg==null?'-':x.avg.toFixed(1)}));
+    $('#r').innerHTML=R.map(x=>`<tr><td>${esc(x.r)}</td><td>${x.n}</td><td>${x.avg}</td></tr>`).join('')||'<tr><td colspan="3" class="mut">No routes.</td></tr>';
   }
-  $('#go').onclick=draw;
-  $('#x1').onclick=()=>csv('searches.csv',[['Commuter','Origin','Destination','Preference','When'],...S.map(x=>[userOf(x.user_id),x.origin,x.destination,PREF[x.pref],fmt(x.at)])]);
+  $('#go').onclick=run(draw);
+  $('#x1').onclick=()=>csv('searches.csv',[['Commuter','Origin','Destination','Preference','When'],...S.map(x=>[x.user_name,x.origin,x.destination,PREF[x.pref],fmt(x.at)])]);
   $('#x2').onclick=()=>csv('route-ratings.csv',[['Route','Ratings','Average'],...R.map(x=>[x.r,x.n,x.avg])]);
-  draw();
-}
+  await draw();
+})();
 </script></body></html>

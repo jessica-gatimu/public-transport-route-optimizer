@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1">
+    <title>Feedback · Admin</title>
+    <link rel="stylesheet" href="style.css">
+  </head>
+  <body>
+    <div class="admin">
+      <aside class="side" id="side"></aside>
+      <main class="wrap" style="width:100%;max-width:none">
+<div class="ahead">
+  <div>
+    <h1>Commuter Feedback</h1>
+    <span class="mut">Administrator</span>
+  </div>
+  <button class="btn sec" id="x">Export CSV</button>
+</div>
+<div class="tw">
+  <table
+  ><thead>
+    <tr>
+      <th>Commuter</th>
+      <th>Route</th>
+      <th>Rating</th>
+      <th>Comment</th>
+      <th>When</th>
+      <th></th>
+    </tr>
+  </thead>
+  <tbody id="rows"></tbody>
+</table>
+</div>
+</main>
+</div>
+<script src="app.js"></script>
+<script>
+run(async()=>{
+  if(!await layout('admin','feedback'))return;
+  let list=[];
+  const rn=x=>'Route '+x.route_number+' – '+x.route_name;
+  async function draw(){
+    list=await api('/admin/feedback');
+    $('#rows').innerHTML=list.map(x=>`<tr><td>${esc(x.user_name)}</td><td>${esc(rn(x))}</td><td>${'★'.repeat(x.rating)}</td><td>${esc(x.comment)}</td><td>${fmt(x.at)}</td><td><button class="btn sm del" data-d="${x.id}">Del</button></td></tr>`).join('')||'<tr><td colspan="6" class="mut">No feedback yet.</td></tr>';
+  }
+  $('#rows').addEventListener('click',run(async e=>{const b=e.target.closest('[data-d]');if(b&&confirm('Delete this feedback?')){await api('/admin/feedback/'+b.dataset.d,{method:'DELETE'});await draw()}}));
+  $('#x').onclick=()=>csv('feedback.csv',[['Commuter','Route','Rating','Comment','When'],...list.map(x=>[x.user_name,rn(x),x.rating,x.comment,fmt(x.at)])]);
+  await draw();
+})();
+</script>
+</body>
+</html>

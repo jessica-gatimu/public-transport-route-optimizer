@@ -47,29 +47,33 @@
 </div>
 <script src="app.js"></script>
 <script>
-if(layout('admin','stages')){
-  let edit=null;
-  const used=id=>get('routes',[]).filter(r=>r.stops.includes(id));
+run(async()=>{
+  if(!await layout('admin','stages'))return;
+  let edit=null,stages=[],routes=[];
+  const used=id=>routes.filter(r=>r.stops.includes(id));
+  async function load(){[stages,routes]=await Promise.all([api('/stages'),api('/routes')]);draw()}
   function draw(){
-    $('#rows').innerHTML=get('stages',[]).map(s=>`<tr><td>${esc(s.name)}</td><td>${esc(s.area)}</td><td>${used(s.id).map(r=>esc(r.number)).join(', ')||'<span class="mut">none</span>'}</td><td class="acts"><button class="btn sm sec" data-e="${s.id}">Edit</button><button class="btn sm del" data-d="${s.id}">Del</button></td></tr>`).join('');
+    $('#rows').innerHTML=stages.map(s=>`<tr><td>${esc(s.name)}</td><td>${esc(s.area)}</td><td>${used(s.id).map(r=>esc(r.number)).join(', ')||'<span class="mut">none</span>'}</td><td class="acts"><button class="btn sm sec" data-e="${s.id}">Edit</button><button class="btn sm del" data-d="${s.id}">Del</button></td></tr>`).join('')||'<tr><td colspan="4" class="mut">No stages.</td></tr>';
   }
   function reset(){edit=null;$('#f').reset();$('#save').textContent='Add stage';$('#cancel').hidden=true}
   $('#cancel').onclick=reset;
-  $('#rows').addEventListener('click',e=>{
+  $('#rows').addEventListener('click',run(async e=>{
     const b=e.target.closest('button');if(!b)return;$('#msg').textContent='';
-    if(b.dataset.e){const s=get('stages',[]).find(x=>x.id===+b.dataset.e);edit=s.id;$('#name').value=s.name;$('#area').value=s.area;$('#save').textContent='Update stage';$('#cancel').hidden=false}
+    if(b.dataset.e){const s=stages.find(x=>x.id===+b.dataset.e);edit=s.id;$('#name').value=s.name;$('#area').value=s.area;$('#save').textContent='Update stage';$('#cancel').hidden=false}
     if(b.dataset.d){const id=+b.dataset.d;if(used(id).length){$('#msg').textContent='This stage is used by a route. Remove it from the route first.';return}
-      if(confirm('Delete this stage?')){set('stages',get('stages',[]).filter(s=>s.id!==id));draw()}}
-  });
-  $('#f').addEventListener('submit',e=>{
-    e.preventDefault();const st=get('stages',[]),name=$('#name').value.trim();
-    if(st.some(s=>s.name.toLowerCase()===name.toLowerCase()&&s.id!==edit)){$('#msg').textContent='A stage with that name already exists.';return}
-    $('#msg').textContent='';
-    set('stages',edit?st.map(s=>s.id===edit?{...s,name,area:$('#area').value.trim()}:s):[...st,{id:nid(st),name,area:$('#area').value.trim()}]);
-    reset();draw();
-  });
-  draw();
-}
+      if(confirm('Delete this stage?')){
+        try{await api('/stages/'+id,{method:'DELETE'});if(edit===id)reset();await load()}catch(err){$('#msg').textContent=err.message}
+      }}
+  }));
+  $('#f').addEventListener('submit',run(async e=>{
+    e.preventDefault();$('#msg').textContent='';
+    try{
+      stages=await api(edit?'/stages/'+edit:'/stages',{method:edit?'PUT':'POST',body:{name:$('#name').value,area:$('#area').value}});
+      reset();draw();
+    }catch(err){$('#msg').textContent=err.message}
+  }));
+  await load();
+})();
 </script>
 </body>
 </html>

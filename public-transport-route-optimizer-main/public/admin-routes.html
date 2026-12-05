@@ -77,39 +77,43 @@
 </div>
 <script src="app.js"></script>
 <script>
-if(layout('admin','routes')){
-  let edit=null;
-  $('#sl').innerHTML=get('stages',[]).map(s=>`<option value="${esc(s.name)}">`).join('');
+run(async()=>{
+  if(!await layout('admin','routes'))return;
+  let edit=null,routes=[],stages=[];
+  const stageName=id=>(stages.find(s=>s.id===id)||{}).name||'?';
+  async function load(){
+    [routes,stages]=await Promise.all([api('/routes'),api('/stages')]);
+    $('#sl').innerHTML=stages.map(s=>`<option value="${esc(s.name)}">`).join('');
+    draw();
+  }
   function draw(){
-    const f=get('fares',[]);
-    $('#rows').innerHTML=get('routes',[]).map(r=>{const fr=f.find(x=>x.route_id===r.id);return `<tr><td>${esc(r.number)}</td><td>${esc(r.name)}</td><td>${esc(r.operator)}</td><td>${r.stops.map(stageName).map(esc).join(' → ')}</td><td>${r.time} min</td><td>KES ${fr?fr.peak:'-'}</td><td><span class="pill ${r.active?'':'off'}">${r.active?'Active':'Inactive'}</span></td><td class="acts"><button class="btn sm sec" data-e="${r.id}">Edit</button><button class="btn sm del" data-d="${r.id}">Del</button></td></tr>`}).join('')||'<tr><td colspan="8" class="mut">No routes.</td></tr>';
+    $('#rows').innerHTML=routes.map(r=>`<tr><td>${esc(r.number)}</td><td>${esc(r.name)}</td><td>${esc(r.operator)}</td><td>${r.stops.map(stageName).map(esc).join(' → ')}</td><td>${r.time} min</td><td>KES ${r.peak??'-'}</td><td><span class="pill ${r.active?'':'off'}">${r.active?'Active':'Inactive'}</span></td><td class="acts"><button class="btn sm sec" data-e="${r.id}">Edit</button><button class="btn sm del" data-d="${r.id}">Del</button></td></tr>`).join('')||'<tr><td colspan="8" class="mut">No routes.</td></tr>';
   }
   function open(r){
-    edit=r?r.id:null;const fr=r&&get('fares',[]).find(x=>x.route_id===r.id);$('#msg').textContent='';
+    edit=r?r.id:null;$('#msg').textContent='';
     $('#dt').textContent=r?'Edit route':'Add route';
     $('#num').value=r?r.number:'';$('#name').value=r?r.name:'';$('#op').value=r?r.operator:'';$('#time').value=r?r.time:'';
-    $('#stops').value=r?r.stops.map(stageName).join(', '):'';$('#pk').value=fr?fr.peak:'';$('#of').value=fr?fr.off:'';$('#act').checked=r?r.active:true;$('#dlg').showModal();
+    $('#stops').value=r?r.stops.map(stageName).join(', '):'';$('#pk').value=r?r.peak??'':'';$('#of').value=r?r.off??'':'';$('#act').checked=r?r.active:true;$('#dlg').showModal();
   }
   $('#add').onclick=()=>open(null);$('#cancel').onclick=()=>$('#dlg').close();
-  $('#rows').addEventListener('click',e=>{
+  $('#rows').addEventListener('click',run(async e=>{
     const b=e.target.closest('button');if(!b)return;
-    if(b.dataset.e)open(routeOf(+b.dataset.e));
-    if(b.dataset.d&&confirm('Delete this route, its fares and feedback?')){const id=+b.dataset.d;set('routes',get('routes',[]).filter(r=>r.id!==id));set('fares',get('fares',[]).filter(x=>x.route_id!==id));set('feedback',get('feedback',[]).filter(x=>x.route_id!==id));draw()}
-  });
-  $('#f').addEventListener('submit',e=>{
+    if(b.dataset.e)open(routes.find(r=>r.id===+b.dataset.e));
+    if(b.dataset.d&&confirm('Delete this route, its fares and feedback?')){await api('/routes/'+b.dataset.d,{method:'DELETE'});await load()}
+  }));
+  $('#f').addEventListener('submit',run(async e=>{
     e.preventDefault();
-    const names=$('#stops').value.split(',').map(x=>x.trim()).filter(Boolean),ids=names.map(n=>(stageByName(n)||{}).id);
+    const names=$('#stops').value.split(',').map(x=>x.trim()).filter(Boolean),ids=names.map(n=>(stageByName(stages,n)||{}).id);
     if(names.length<2||ids.includes(undefined)){$('#msg').textContent='Enter at least 2 stops, each matching an existing stage (add new ones under Stages).';return}
     if(new Set(ids).size!==ids.length){$('#msg').textContent='A stage cannot appear twice on the same route.';return}
-    const routes=get('routes',[]),fares=get('fares',[]);
-    const r={id:edit||nid(routes),number:$('#num').value.trim(),name:$('#name').value.trim(),operator:$('#op').value.trim(),time:+$('#time').value,stops:ids,active:$('#act').checked};
-    const fr={id:0,route_id:r.id,peak:+$('#pk').value,off:+$('#of').value};
-    if(edit){set('routes',routes.map(x=>x.id===edit?r:x));const ex=fares.find(x=>x.route_id===edit);set('fares',ex?fares.map(x=>x.route_id===edit?{...ex,peak:fr.peak,off:fr.off}:x):[...fares,{...fr,id:nid(fares)}])}
-    else{set('routes',[...routes,r]);set('fares',[...fares,{...fr,id:nid(fares)}])}
-    $('#dlg').close();draw();
-  });
-  draw();
-}
+    const body={number:$('#num').value,name:$('#name').value,operator:$('#op').value,time:+$('#time').value,stops:ids,peak:+$('#pk').value,off:+$('#of').value,active:$('#act').checked};
+    try{
+      routes=await api(edit?'/routes/'+edit:'/routes',{method:edit?'PUT':'POST',body});
+      $('#dlg').close();draw();
+    }catch(err){$('#msg').textContent=err.message}
+  }));
+  await load();
+})();
 </script>
 </body>
 </html>

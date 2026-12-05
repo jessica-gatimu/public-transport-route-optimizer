@@ -28,15 +28,15 @@
 </main>
 <script src="app.js"></script>
 <script>
-if(layout('commuter','mine')){
-  const s=session();
-  function draw(){
-    const mine=get('searches',[]).filter(x=>x.user_id===s.id).sort((a,b)=>b.at-a.at);
+run(async()=>{
+  if(!await layout('commuter','mine'))return;
+  async function draw(){
+    const mine=await api('/searches');
     $('#rows').innerHTML=mine.map(x=>`<tr><td>${esc(x.origin)} → ${esc(x.destination)}</td><td>${PREF[x.pref]}</td><td>${fmt(x.at)}</td><td class="acts"><a class="btn sm" href="results.html?o=${encodeURIComponent(x.origin)}&d=${encodeURIComponent(x.destination)}&p=${x.pref}&save=1">Repeat</a><button class="btn sm del" data-id="${x.id}">Delete</button></td></tr>`).join('')||'<tr><td colspan="4" class="mut">No searches yet. <a href="dashboard.html">Plan a journey</a>.</td></tr>';
   }
-  $('#rows').addEventListener('click',e=>{const b=e.target.closest('[data-id]');if(!b)return;set('searches',get('searches',[]).filter(x=>x.id!==+b.dataset.id));draw()});
-  draw();
-}
+  $('#rows').addEventListener('click',run(async e=>{const b=e.target.closest('[data-id]');if(!b)return;await api('/searches/'+b.dataset.id,{method:'DELETE'});await draw()}));
+  await draw();
+})();
 </script>
 </body>
 </html>
